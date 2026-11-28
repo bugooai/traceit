@@ -1,0 +1,16 @@
+[project]
+name = "traceit"
+version = "0.1.0"
+description = "Traceit defect tracker"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi==0.135.1",
+    "mcp>=2,<3",
+    "pillow>=12.3,<14",
+    "psycopg2-binary>=2.9.9,<3",
+    "pydantic>=2.12.5,<3",
+    "pydantic-settings>=2,<3",
+    "pywin32>=312; sys_platform == 'win32'",
+    "sqlalchemy>=2.0,<2.1",
+    "uvicorn>=0.24,<1",
+]
