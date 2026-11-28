@@ -12,6 +12,7 @@ ProjectCode = Annotated[
 ]
 ProjectQuery = Annotated[str, Field(max_length=60, description="项目名称或代号的一部分。")]
 DefectKey = Annotated[StrictInt | str, Field(description="数字 ID 或工单编号，例如 DEF-0001。")]
+AttachmentId = Annotated[StrictInt, Field(gt=0, lt=10 ** 15)]
 DefectStatus = Literal["actionable", "open", "in_progress", "review", "closed", "all"]
 PageLimit = Annotated[int, Field(ge=1, le=50)]
 PageCursor = Annotated[int, Field(ge=0, lt=10 ** 15, description="上页返回的 next_after_id。")]

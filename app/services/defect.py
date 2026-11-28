@@ -93,12 +93,16 @@ def update(database: Database, item_id: int, payload: DefectInput) -> dict:
         return {"id": item_id}
 
 
-def image(database: Database, item_id: int, image_id: int, *, comment_id: int | None = None) -> tuple[str, bytes]:
+def image(
+    database: Database, item_id: int, image_id: int, *,
+    comment_id: int | None = None, project_code: str | None = None,
+) -> tuple[str, bytes]:
     with database.transaction(read_only=True) as connection:
+        project_id = require_project(connection, project_code)["id"] if project_code is not None else None
         if comment_id is None:
-            row = dao.get_image(connection, item_id, image_id)
+            row = dao.get_image(connection, item_id, image_id, project_id)
         else:
-            row = dao.get_comment_image(connection, item_id, comment_id, image_id)
+            row = dao.get_comment_image(connection, item_id, comment_id, image_id, project_id)
         if row is None:
             raise ApiError(404, "找不到该图片。")
         return row.media_type, bytes(row.data)

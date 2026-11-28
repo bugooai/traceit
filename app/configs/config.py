@@ -4,12 +4,13 @@ from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-ROOT_DIR = Path(__file__).resolve().parents[2]
+APP_DIR = Path(__file__).resolve().parents[1]
+ROOT_DIR = APP_DIR.parent
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=ROOT_DIR / ".env",
+        env_file=APP_DIR / ".env",
         env_file_encoding="utf-8",
         env_prefix="TRACEIT_",
         extra="ignore",

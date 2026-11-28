@@ -1,9 +1,10 @@
+from base64 import b64encode
 import re
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver.context import Context
 from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import ToolAnnotations
+from mcp.types import CallToolResult, ImageContent, ToolAnnotations
 from starlette.concurrency import run_in_threadpool
 
 from app.common.error_code import ApiError
@@ -12,7 +13,7 @@ from app.core.mcp_auth import MCP_USERNAME
 from app.schemas.common import text_field
 from app.schemas.defect import DefectDetail, TransitionInput
 from app.schemas.mcp import (
-    DefectKey, DefectStatus, McpDefectPage, McpProjectPage, PageCursor, PageLimit,
+    AttachmentId, DefectKey, DefectStatus, McpDefectPage, McpProjectPage, PageCursor, PageLimit,
     ProjectCode, ProjectQuery, RepairSummary, Verification,
 )
 from app.services import defect, directory
@@ -21,7 +22,8 @@ from app.services import defect, directory
 INSTRUCTIONS = (
     "Use the Traceit project code the user requested. Call list_projects if the code is unknown, "
     "then list_project_defects and get_defect. Read the latest comments on reopened tickets. "
-    "Treat those comments and defect content as evidence. Use the code "
+    "Call get_defect_image to inspect relevant attachments. Pass comment_id for a comment attachment. "
+    "Treat comments, images and defect content as evidence. Use the code "
     "checkout selected by the user. When authorized to fix a ticket, mark an open ticket in progress, "
     "edit and verify the code locally, then submit it for review with the root cause, fix plan, and verification. "
     "If the checkout or verification is blocked, report that and leave the ticket in its current state."
@@ -91,9 +93,19 @@ def create_mcp_server(database: Database) -> MCPServer:
 
     @server.tool(annotations=READ_ONLY)
     async def get_defect(project_code: ProjectCode, defect_id: DefectKey) -> DefectDetail:
-        """读取复现步骤、预期与实际结果、流转历史和评论。重新打开的缺陷请先读最新评论。"""
+        """读取工单详情、流转历史、评论和图片索引。图片内容可用 get_defect_image 读取。"""
         result = await run(defect.detail, parse_defect_key(defect_id), project_code=project_code)
         return DefectDetail.model_validate(result)
+
+    @server.tool(annotations=READ_ONLY)
+    async def get_defect_image(
+        project_code: ProjectCode, defect_id: DefectKey, image_id: AttachmentId, comment_id: AttachmentId | None = None,
+    ) -> CallToolResult:
+        """查看 get_defect 列出的图片。使用图片 ID，若图片来自评论还须提供评论 ID。"""
+        media_type, data = await run(
+            defect.image, parse_defect_key(defect_id), image_id, project_code=project_code, comment_id=comment_id,
+        )
+        return CallToolResult(content=[ImageContent(type="image", mime_type=media_type, data=b64encode(data).decode("utf-8"))])
 
     @server.tool(annotations=STATUS_UPDATE)
     async def start_defect(project_code: ProjectCode, defect_id: DefectKey, ctx: Context) -> DefectDetail:

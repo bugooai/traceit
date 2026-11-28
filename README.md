@@ -7,13 +7,13 @@ Traceit 是一个本地运行的缺陷工单系统。项目用于归类缺陷，
 在仓库目录使用 uv 安装依赖并启动服务。项目使用 Python 3.12。
 
 ```powershell
-uv sync
-uv run python -m app.main
+uv sync --project app
+uv run --project app python -m app.main
 ```
 
 应用默认连接 `127.0.0.1:6102` 上的 PostgreSQL，数据库和应用角色均为 `traceit`。使用 Docker 时，端口映射为 `6102:5432`。启动前请准备好数据库和有权在其中创建 schema 的应用角色。应用首次启动时会创建表。
 
-可将 `.env.example` 复制为项目根目录的 `.env`，设置 `PGHOST`、`PGPORT`、`PGDATABASE`、`PGUSER` 和 `PGPASSWORD`。请在 `.env` 的 `PGPASSWORD` 中填写数据库密码。服务启动时用 Pydantic Settings 加载这些配置，进程环境变量优先。
+可将 `app/.env.example` 复制为 `app/.env`，设置 `PGHOST`、`PGPORT`、`PGDATABASE`、`PGUSER` 和 `PGPASSWORD`。请在 `app/.env` 的 `PGPASSWORD` 中填写数据库密码。服务启动时用 Pydantic Settings 加载这些配置，进程环境变量优先。
 
 后台服务日志放在 `logs/`。Git 会忽略 `logs/`、`*.log`、`.env` 和旧版的 `.pgpass`、`instance/`。
 
@@ -21,7 +21,7 @@ uv run python -m app.main
 
 启动后访问 [工单系统](http://localhost:8000) 或 [API 文档](http://localhost:8000/docs)。
 
-运行 `uv run python -m app.main --demo --port 8001` 后，可以打开 [示例工单](http://127.0.0.1:8001)。日常数据位于 `traceit` schema，示例数据位于 `traceit_demo` schema。
+运行 `uv run --project app python -m app.main --demo --port 8001` 后，可以打开 [示例工单](http://127.0.0.1:8001)。日常数据位于 `traceit` schema，示例数据位于 `traceit_demo` schema。
 
 ## 登录与角色
 
@@ -30,8 +30,8 @@ uv run python -m app.main
 可以在终端为任一账号设置自选密码。命令会安全提示输入。使用演示数据库时，在命令末尾加 `--demo`。
 
 ```powershell
-uv run python -m app.auth_cli set-password ahern
-uv run python -m app.auth_cli set-password codex
+uv run --project app python -m app.auth_cli set-password ahern
+uv run --project app python -m app.auth_cli set-password codex
 ```
 
 登录后在「Token管理」页生成或撤销当前账号的 Token。Token 有效期为 90 天，生成时显示一次。重新生成会让该账号的旧 Token 立即失效。密码哈希、MCP Token 哈希和有效期由 PostgreSQL 保存。
@@ -44,15 +44,16 @@ Traceit 在同一端口提供 Streamable HTTP MCP。所有 MCP 请求使用 `Aut
 codex mcp add traceit --url http://localhost:8000/mcp --bearer-token-env-var TRACEIT_MCP_TOKEN
 ```
 
-使用上面的注册方式时，将你的 Traceit 账号生成的 Token 提供给当前 Codex 进程的 `TRACEIT_MCP_TOKEN` 环境变量。Windows 上也可使用 Codex 的 `http_headers_helper`，运行 `uv --directory <Traceit 仓库路径> run --locked python -m app.auth_cli mcp-headers` 从 Windows 凭据管理器读取客户端 Token。
+使用上面的注册方式时，将你的 Traceit 账号生成的 Token 提供给当前 Codex 进程的 `TRACEIT_MCP_TOKEN` 环境变量。Windows 上也可使用 Codex 的 `http_headers_helper`，运行 `uv --directory <Traceit 仓库路径> run --project app --locked python -m app.auth_cli mcp-headers` 从 Windows 凭据管理器读取客户端 Token。
 
-本机使用凭据助手时，轮换 Token 后在 Traceit 仓库运行 `uv run python -m app.auth_cli save-mcp-token`，按提示粘贴新 Token。
+本机使用凭据助手时，轮换 Token 后在 Traceit 仓库运行 `uv run --project app python -m app.auth_cli save-mcp-token`，按提示粘贴新 Token。
 
 在待修复项目的代码仓库中新建 Codex 聊天，并用项目代号和工单编号指定工作范围。例如「在当前仓库修复 Traceit 项目 APP 的 DEF-0012。先读缺陷详情，验证修复后提交待验收。」
 
 - `list_projects` 按名称或代号查找项目。
 - `list_project_defects` 按项目代号和状态列出工单，默认返回待修复和修复中。
 - `get_defect` 读取指定项目内的工单标题、复现步骤、预期结果、实际结果、评论和流转历史。
+- `get_defect_image` 返回可直接查看的图片。先通过 `get_defect` 找到 `image_id`，再用项目代号、工单编号和该 ID 读取。评论里的图片还需传入该评论的 `comment_id`。
 - `start_defect` 将工单从待修复更新到修复中。
 - `submit_defect_for_review` 将工单更新到待验收，并以 Token 所属账号发表评论，记录 `root_cause`（Bug 原因）、`fix_plan`（修复方案）和 `verification`（验证结果）。
 
@@ -61,10 +62,12 @@ codex mcp add traceit --url http://localhost:8000/mcp --bearer-token-env-var TRA
 ## 目录
 
 - `app/main.py` 和 `app/app_factory.py` 提供 FastAPI 入口和应用工厂。ASGI 入口为 `app.main:application`。
+- `app/` 同时存放后端 Python 版本、依赖锁和运行配置。
 - `app/configs/` 和 `app/core/database/` 管理 PostgreSQL 配置、连接和初始化。
 - `app/controllers/` 注册 HTTP 接口和 MCP 工具，`app/schemas/` 定义请求和响应。
 - `app/services/` 处理业务和事务，`app/dao/` 执行查询与写入，`app/models/` 定义数据库表。
 - `web/` 存放前端页面和静态资源。
+- `docs/` 存放项目文档和验收笔记。前后端共用的 `.editorconfig` 与 `.gitignore` 放在仓库根目录。
 
 ## 使用
 

@@ -93,20 +93,24 @@ def get_detail(connection: Connection, defect_id: int, project_id: int | None = 
     }
 
 
-def get_image(connection: Connection, defect_id: int, image_id: int):
-    statement = select(defect_images.c.media_type, defect_images.c.data).where(
-        defect_images.c.defect_id == defect_id, defect_images.c.id == image_id,
+def get_image(connection: Connection, defect_id: int, image_id: int, project_id: int | None = None):
+    statement = (
+        select(defect_images.c.media_type, defect_images.c.data)
+        .select_from(defect_images.join(defects))
+        .where(defect_images.c.id == image_id)
     )
-    return connection.execute(statement).one_or_none()
+    return connection.execute(scoped_defect(statement, defect_id, project_id)).one_or_none()
 
 
-def get_comment_image(connection: Connection, defect_id: int, comment_id: int, image_id: int):
-    statement = select(defect_comment_images.c.media_type, defect_comment_images.c.data).join(defect_comments).where(
-        defect_comments.c.defect_id == defect_id,
-        defect_comment_images.c.comment_id == comment_id,
-        defect_comment_images.c.id == image_id,
+def get_comment_image(
+    connection: Connection, defect_id: int, comment_id: int, image_id: int, project_id: int | None = None,
+):
+    statement = (
+        select(defect_comment_images.c.media_type, defect_comment_images.c.data)
+        .select_from(defect_comment_images.join(defect_comments).join(defects))
+        .where(defect_comment_images.c.comment_id == comment_id, defect_comment_images.c.id == image_id)
     )
-    return connection.execute(statement).one_or_none()
+    return connection.execute(scoped_defect(statement, defect_id, project_id)).one_or_none()
 
 
 def remove_images(connection: Connection, defect_id: int, ids: list[int]) -> None:
